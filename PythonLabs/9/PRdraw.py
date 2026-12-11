@@ -49,6 +49,7 @@ def prDraw(ax, coords, nsteps):
 
 
 def draw(coords, nsteps, f, flag):
+    coords = [np.asarray(point, dtype=float).reshape(-1) for point in coords]
     fig, ax = plt.subplots()
     fig.suptitle('Polar Ribiere method each step visualisation & Countour plot')
     plt.xlim(-4, 4)

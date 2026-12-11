@@ -5,7 +5,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from main import *
 import random
-from nagsearch import *
+from nsgsearch import *
 
 
 def contourPlot(ax, f):
@@ -44,6 +44,7 @@ def nagDraw(ax, coords, nsteps):
 
 
 def draw(coords, nsteps, f):
+    coords = [np.asarray(point, dtype=float).reshape(-1) for point in coords]
     fig, ax = plt.subplots()
     fig.suptitle('NAG method each step visualisation & Countour plot')
     plt.xlim(-4, 4)
