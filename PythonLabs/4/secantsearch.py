@@ -16,6 +16,31 @@ def ssearch(interval,tol):
 # 	neval - number of function evaluations
 #   coords - array of x values found during optimization
 
-	#PLACE YOUR CODE HERE
+    a, b = map(float, interval)
+    ga, gb = df(a), df(b)
+    neval = 2
+    coords = []
+    x = (a + b) / 2.0
+    g = df(x)
+    neval += 1
+    k = 0
+    while abs(g) > tol and abs(b - a) > tol and k < 1000:
+        denom = gb - ga
+        if abs(denom) <= np.finfo(float).eps * max(1.0, abs(ga), abs(gb)):
+            x = (a + b) / 2.0
+        else:
+            x = b - gb * (b - a) / denom
+            if not (min(a, b) < x < max(a, b)):
+                x = (a + b) / 2.0
+        coords.append([x, a, b])
+        g = df(x)
+        neval += 1
+        if g < 0:
+            a, ga = x, g
+        else:
+            b, gb = x, g
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coords]
     return answer_

@@ -4,7 +4,25 @@ from numpy.linalg import norm
 
 
 def goldensectionsearch(f, interval, tol):
-    # PLACE YOUR CODE HERE
+    a, b = map(float, interval)
+    phi = (1.0 + np.sqrt(5.0)) / 2.0
+    x1 = b - (b - a) / phi
+    x2 = a + (b - a) / phi
+    y1, y2 = f(x1), f(x2)
+    neval = 2
+    while abs(b - a) > tol:
+        if y1 <= y2:
+            b, x2, y2 = x2, x1, y1
+            x1 = b - (b - a) / phi
+            y1 = f(x1)
+        else:
+            a, x1, y1 = x1, x2, y2
+            x2 = a + (b - a) / phi
+            y2 = f(x2)
+        neval += 1
+    xmin = (a + b) / 2.0
+    fmin = f(xmin)
+    neval += 1
     answer_ = [xmin, fmin, neval]
     return answer_
 
@@ -84,7 +102,27 @@ def sdsearch(f, df, x0, tol):
     # 	neval - number of function evaluations
     #   coords - array of statistics
 
-    # PLACE YOUR CODE HERE
-
+    x = np.asarray(x0, dtype=float).copy()
+    coords = [x.copy()]
+    deltaX = np.full_like(x, np.inf, dtype=float)
+    neval = 0
+    k = 0
+    kmax = 1000
+    while norm(deltaX) >= tol and k < kmax:
+        g = np.asarray(df(x), dtype=float)
+        neval += 1
+        direction = -g
+        if norm(direction) == 0:
+            deltaX = np.zeros_like(x)
+            break
+        f1dim = lambda alpha: f(x + alpha * direction)
+        alpha, _, nline = goldensectionsearch(f1dim, [0.0, 1.0], max(tol, 1e-12))
+        neval += nline
+        deltaX = alpha * direction
+        x = x + deltaX
+        coords.append(x.copy())
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coords]
     return answer_

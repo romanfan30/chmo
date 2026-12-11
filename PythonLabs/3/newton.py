@@ -17,7 +17,24 @@ def nsearch(tol, x0):
 # 	neval - number of function evaluations
 #   coords - array of x values found during optimization
 
-	#PLACE YOUR CODE HERE
-
+    x = float(x0)
+    coords = [x]
+    neval = 0
+    k = 0
+    kmax = 1000
+    while abs(df(x)) >= tol and k < kmax:
+        g = df(x)
+        h = ddf(x)
+        neval += 3
+        if not np.isfinite(h) or abs(h) < np.finfo(float).eps:
+            break
+        x_new = x - g / h
+        if not np.isfinite(x_new):
+            break
+        x = float(x_new)
+        coords.append(x)
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coords]
     return answer_

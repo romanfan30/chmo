@@ -141,6 +141,69 @@ def dfpsearch(f, df, x0, tol):
     # 	neval - number of function evaluations
     #   coords - array of statistics
 
-    # PLACE YOUR CODE HERE
+    x = np.asarray(x0, dtype=float).copy()
+    n = x.size
+    Hinv = np.eye(n)
+    coordinates = [x.copy()]
+    g = np.asarray(df(x), dtype=float)
+    neval = 1
+    k = 0
+    kmax = 1000
+    c1, c2, amax = tol, 0.1, 3.0
+
+    def cubic(a, b, fa, fb, ga, gb):
+        width = b - a
+        if abs(width) < 1e-15: return 0.5 * (a + b)
+        d1 = ga + gb - 3.0 * (fa - fb) / width
+        rad = d1 * d1 - ga * gb
+        if not np.isfinite(rad) or rad < 0: return 0.5 * (a + b)
+        d2 = np.sign(width) * np.sqrt(rad)
+        den = gb - ga + 2.0 * d2
+        if abs(den) < 1e-15: return 0.5 * (a + b)
+        trial = b - width * (gb + d2 - d1) / den
+        lo, hi = sorted((a, b))
+        return float(np.clip(trial, lo + 0.1 * abs(width), hi - 0.1 * abs(width)))
+
+    def line_search(xk, gk, pk):
+        phi0 = float(np.asarray(f(xk)).reshape(-1)[0])
+        der0 = float(np.dot(gk.reshape(-1), pk.reshape(-1)))
+        if der0 >= 0:
+            pk = -gk
+            der0 = -float(np.dot(gk.reshape(-1), gk.reshape(-1)))
+        def phi(a): return float(np.asarray(f(xk + a * pk)).reshape(-1)[0])
+        def der(a): return float(np.dot(np.asarray(df(xk + a * pk)).reshape(-1), pk.reshape(-1)))
+        lo, hi, a, old_a, old_phi = 0.0, amax, 1.0, 0.0, phi0
+        for _ in range(60):
+            fa, ga = phi(a), der(a)
+            if fa > phi0 + c1 * a * der0 or (a > 0 and fa >= old_phi): hi = a
+            elif abs(ga) <= -c2 * der0: return a, pk
+            elif ga >= 0: hi = a
+            else: lo, old_a, old_phi = a, a, fa
+            if hi - lo < 1e-12: return max(lo, 1e-12), pk
+            a = cubic(lo, hi, phi(lo), phi(hi), der(lo), der(hi))
+        return max(lo, 1e-12), pk
+
+    while norm(g) >= tol and k < kmax:
+        p = -np.dot(Hinv, g)
+        if not np.all(np.isfinite(p)) or float(np.dot(g.reshape(-1), p.reshape(-1))) >= 0:
+            Hinv = np.eye(n)
+            p = -g
+        alpha, p = line_search(x, g, p)
+        x_new = x + alpha * p
+        g_new = np.asarray(df(x_new), dtype=float)
+        s = (x_new - x).reshape(-1, 1)
+        y = (g_new - g).reshape(-1, 1)
+        sy = float(np.dot(s.T, y)[0, 0])
+        Hy = np.dot(Hinv, y)
+        yHy = float(np.dot(y.T, Hy)[0, 0])
+        if sy > 1e-14 and yHy > 1e-14:
+            Hinv = Hinv + np.dot(s, s.transpose()) / sy - np.dot(Hy, Hy.transpose()) / yHy
+            Hinv = 0.5 * (Hinv + Hinv.transpose())
+        x, g = x_new, g_new
+        coordinates.append(x.copy())
+        neval += 1
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coordinates]
     return answer_
