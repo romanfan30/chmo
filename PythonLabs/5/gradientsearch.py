@@ -45,6 +45,21 @@ def grsearch(x0, tol):
     # 	neval - number of function evaluations
     #   coords - array of x values found during optimization
 
-    # PLACE YOUR CODE HERE
+    x = np.asarray(x0, dtype=float).copy()
+    coords = [x.copy()]
+    al = 0.01
+    kmax = 1000
+    k = 0
+    deltaX = np.full_like(x, np.inf, dtype=float)
+    neval = 0
+    while norm(deltaX) >= tol and k < kmax:
+        g = np.asarray(df(x), dtype=float)
+        neval += 1
+        deltaX = -al * g
+        x = x + deltaX
+        coords.append(x.copy())
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coords]
     return answer_

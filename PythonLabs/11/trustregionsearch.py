@@ -147,6 +147,58 @@ def trustreg(f, df, x0, tol):
     #   coords - array of statistics
     #   radii - array of trust regions radii
 
-    # PLACE YOUR CODE HERE
+    x = np.asarray(x0, dtype=float).copy()
+    n = x.size
+    B = np.eye(n)
+    coordinates = [x.copy()]
+    radii = [1.0]
+    r = 1.0
+    eta = 0.1
+    rmax = 100.0
+    g = np.asarray(df(x), dtype=float)
+    neval = 1
+    fval = lambda z: float(np.asarray(f(z)).reshape(-1)[0])
+    dx = np.full_like(x, np.inf, dtype=float)
+    k = 0
+    kmax = 1000
+    while norm(dx) >= tol and k < kmax:
+        try:
+            p = doglegsearch(lambda v: float(np.dot(g.reshape(-1), v.reshape(-1)) + 0.5 * np.dot(v.reshape(-1), np.dot(B, v).reshape(-1))), g, B, r, max(tol, 1e-10))
+        except (np.linalg.LinAlgError, FloatingPointError, ZeroDivisionError):
+            p = -g
+            if norm(p) > r: p = p * (r / norm(p))
+        p = np.asarray(p, dtype=float).reshape(x.shape)
+        model_change = float(np.dot(g.reshape(-1), p.reshape(-1)) + 0.5 * np.dot(p.reshape(-1), np.dot(B, p).reshape(-1)))
+        actual_change = fval(x + p) - fval(x)
+        rho = (fval(x) - fval(x + p)) / (-model_change) if model_change < 0 else -np.inf
+        if rho > eta:
+            x_new = x + p
+            dx = x_new - x
+            g_new = np.asarray(df(x_new), dtype=float)
+            s = dx.reshape(-1, 1)
+            y = (g_new - g).reshape(-1, 1)
+            Bs = np.dot(B, s)
+            sBs = float(np.dot(s.T, Bs)[0, 0])
+            sy = float(np.dot(s.T, y)[0, 0])
+            if sBs > 1e-14 and sy > 1e-14:
+                B = B - np.dot(Bs, Bs.transpose()) / sBs + np.dot(y, y.transpose()) / sy
+                B = 0.5 * (B + B.transpose())
+            x, g = x_new, g_new
+            neval += 1
+        else:
+            # Шаг отклонен: x остается на месте, но p сохраняем как dx,
+            # чтобы продолжить итерации после уменьшения доверительной области.
+            dx = p.copy()
+        if rho < 0.25:
+            r = max(0.25 * r, tol)
+        elif rho > 0.75 and abs(norm(p) - r) <= 1e-6 * max(1.0, r):
+            r = min(2.0 * r, rmax)
+        coordinates.append(x.copy())
+        radii.append(r)
+        k += 1
+        if r <= tol and norm(g) >= tol:
+            break
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coordinates, radii]
     return answer_

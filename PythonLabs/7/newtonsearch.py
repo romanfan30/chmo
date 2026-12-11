@@ -66,8 +66,19 @@ def dfR(X):
 
 
 def H(X, tol, df):
-    # PLACE YOUR CODE HERE
-
+    X = np.asarray(X, dtype=float).reshape(-1)
+    delta = 0.1 * tol
+    if delta == 0:
+        delta = np.sqrt(np.finfo(float).eps)
+    g0 = np.asarray(df(X), dtype=float).reshape(-1)
+    ddf = np.zeros((g0.size, g0.size), dtype=float)
+    for j in range(g0.size):
+        e = np.zeros_like(X)
+        e[j] = delta
+        gp = np.asarray(df(X + e), dtype=float).reshape(-1)
+        gm = np.asarray(df(X - e), dtype=float).reshape(-1)
+        ddf[:, j] = (gp - gm) / (2.0 * delta)
+    ddf = 0.5 * (ddf + ddf.transpose())
     return ddf
 
 
@@ -86,6 +97,34 @@ def nsearch(f, df, x0, tol):
     # 	neval - number of function evaluations
     #   coords - array of statistics
 
-    # PLACE YOUR CODE HERE
+    x = np.asarray(x0, dtype=float).copy()
+    coords = [x.copy()]
+    neval = 0
+    k = 0
+    kmax = 1000
+    deltaX = np.full_like(x, np.inf, dtype=float)
+    while norm(deltaX) >= tol and k < kmax:
+        g0 = np.asarray(df(x), dtype=float)
+        H0 = H(x, tol, df)
+        neval += 1 + 2 * x.size
+        try:
+            dx = np.linalg.solve(-H0, g0)
+        except np.linalg.LinAlgError:
+            dx = -g0
+        if not np.all(np.isfinite(dx)) or float(np.dot(g0.reshape(-1), dx.reshape(-1))) >= 0:
+            dx = -g0
+        old_value = f(x)
+        step = 1.0
+        candidate = x + dx
+        while step > 1e-8 and (not np.all(np.isfinite(candidate)) or f(candidate) >= old_value):
+            step *= 0.5
+            candidate = x + step * dx
+        deltaX = candidate - x
+        x = candidate
+        coords.append(x.copy())
+        neval += 1
+        k += 1
+    xmin = x
+    fmin = f(xmin)
     answer_ = [xmin, fmin, neval, coords]
     return answer_
