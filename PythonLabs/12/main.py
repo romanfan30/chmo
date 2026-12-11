@@ -1,4 +1,4 @@
-from nagsearch import *
+from nsgsearch import *
 import numpy as np
 from nagDraw import *
 

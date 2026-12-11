@@ -49,6 +49,7 @@ def bbdDraw(ax, coords, nsteps):
 
 
 def draw(coords, nsteps, f):
+    coords = [np.asarray(point, dtype=float).reshape(-1) for point in coords]
     fig, ax = plt.subplots()
     fig.suptitle('Barzilai-Borwein 1 method each step visualisation & Countour plot')
     plt.xlim(-4, 4)
