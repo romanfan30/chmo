@@ -13,14 +13,14 @@ def drawdf(a, b, h, ax1):
     y = [df(i) for i in x_]
 
     ax1.plot(x_, y, lw=1, c=color)
-    ax1.scatter([a, b], [df(a), df(b)], marker='o', c=color)
+    ax1.scatter([a, b], [df(a), df(b)], marker='o', color=color)
 
     ax1.set_xlabel('x')
     ax1.set_ylabel("f'(x)")  # у вас стояло f''(x), но считаем же мы df
 
-    ax1.plot([a, b], [0, 0], c=(0, 0, 0), lw=1.2)
+    ax1.plot([a, b], [0, 0], color=(0, 0, 0), lw=1.2)
     color = (random.random(), random.random(), random.random())
-    ax1.plot([a, b], [df(a), df(b)], marker='s', ms=3, c=color, lw=1)
+    ax1.plot([a, b], [df(a), df(b)], marker='s', ms=3, color=color, lw=1)
     ax1.set_xlim([-2.1, 5.1])
 
 
@@ -29,8 +29,8 @@ def drawf(a, b, h, ax2):
     x_ = np.arange(a, b, h)
     y = [f(i) for i in x_]
 
-    ax2.plot(x_, y, lw=1, c=color)
-    ax2.scatter([a, b], [f(a), f(b)], marker='o', c=color)
+    ax2.plot(x_, y, lw=1, color=color)
+    ax2.scatter([a, b], [f(a), f(b)], marker='o', color=color)
 
     ax2.set_xlabel('x')
     ax2.set_ylabel("f(x)")
@@ -39,28 +39,34 @@ def drawf(a, b, h, ax2):
     ax2.set_xlim([-2.1, 5.1])
 
 
-def drawpointsDF(coord, ax1, i):
-    ax1.plot(coord[0], df(coord[0]), marker='*')
-    ax1.text(coord[0], df(coord[0]) + 3, str(i + 1))
+def drawpointsDF(coord, ctrarray, ax1):
+    for i in range(len(coord)):
+        ax1.plot(coord[i][0], df(coord[i][0]), marker='*')
+        ax1.text(coord[i][0], df(coord[i][0]) + 3, str(ctrarray[i]))
 
-    new_color = (random.random(), random.random(), random.random())
-    ax1.scatter([coord[1], coord[2]], [df(coord[1]), df(coord[2])], marker='o', c=new_color)
-    # secant
-    ax1.plot([coord[1], coord[2]], [df(coord[1]), df(coord[2])], marker='s', ms=2, c=new_color, lw=1)
-    ax1.plot([coord[0], coord[0]], [df(coord[0]), 0], marker='s', ms=2, c=new_color, lw=1)
-
-
-def drawpointsF(coord, ax2, i):
-    new_color = (random.random(), random.random(), random.random())
-    ax2.plot(coord[0], f(coord[0]), marker='*')
-    ax2.text(coord[0], f(coord[0]) + 1.4, str(i + 1))
-    ax2.scatter([coord[1], coord[2]], [f(coord[1]), f(coord[2])], marker='o', c=new_color)
+        new_color = (random.random(), random.random(), random.random())
+        ax1.scatter([coord[i][1], coord[i][2]], [df(coord[i][1]), df(coord[i][2])], marker='o', color=new_color)
+        # secant
+        ax1.plot([coord[i][1], coord[i][2]], [df(coord[i][1]), df(coord[i][2])], marker='s', ms=2, c=new_color, lw=1)
+        ax1.plot([coord[i][0], coord[i][0]], [df(coord[i][0]), 0], marker='s', ms=2, c=new_color, lw=1)
 
 
-def secantsearchsecants(coords, interval):
+def drawpointsF(coord, ctrarray, ax2):
+    for i in range(len(coord)):
+        new_color = (random.random(), random.random(), random.random())
+        ax2.plot(coord[i][0], f(coord[i][0]), marker='*')
+        ax2.text(coord[i][0], f(coord[i][0]) + 1.4, str(ctrarray[i]))
+        ax2.scatter([coord[i][1], coord[i][2]], [f(coord[i][1]), f(coord[i][2])], marker='o', color=new_color)
+
+
+def secantsearchsecants(interval, tol):
+    answer_ = ssearch(interval, tol)
+
+    coords = answer_[3]
+    ctr = answer_[4]
+
     # draw graphics
-    fig = plt.figure()
-    # Для удобства анализа получившихся изображений можно настроить размер и пропорции выводимого окна - параметр figsize = [x, x] или width=\"XXX px\
+    fig = plt.figure(figsize=[20, 10])  # наложение все равно есть, возможно на более широких мониторах исчезнет
     ax1 = fig.add_subplot(2, 1, 1)
     ax2 = fig.add_subplot(2, 1, 2)
     fig.suptitle('Secant search visualisation')
@@ -71,26 +77,13 @@ def secantsearchsecants(coords, interval):
 
     drawdf(a, b, h, ax1)
     drawf(a, b, h, ax2)
-    print("F(x) and F'(x):")
+
+    drawpointsDF(coords, ctr, ax1)  # пофиксить
+    drawpointsF(coords, ctr, ax2)
+
     name = "plot.png"
     fig.savefig(name)
-    ad = "<img width=\"900px\" src=\"/resources/" + name + "\">"
+    ad = "<img width=\"1500px\" src=\"/resources/" + name + "\">"
     print(ad)
 
-    DictName = []
-    print("Steps:")
-    nfigs = min([10, len(coords)])  # output 10 figures or less if number of points is less
-    for i in range(nfigs):
-        drawpointsDF(coords[i], ax1, i)
-        drawpointsF(coords[i], ax2, i)
-
-        ax1.set_title(str(i + 1) + " " + 'Iteration')
-        DictName.append("iter" + str(i + 1) + ".png")
-        fig.savefig(DictName[i])
-
-    for elem in DictName:
-        ad = "<img width=\"900px\" src=\"/resources/" + elem + "\">"
-        print(ad)
-
-
-
+    return [answer_[0], answer_[1], answer_[2]]

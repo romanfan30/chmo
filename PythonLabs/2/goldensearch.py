@@ -1,45 +1,51 @@
 import numpy as np
 
+coord = []
 
-def f(x): return (x - 3) ** 2 - 3 * x + x ** 2 - 40
+def f(x): return (x - 3)**2- 3*x + x**2 - 40
 
 
-def gsearch(interval, tol):
-    # GOLDENSECTIONSEARCH searches for minimum using golden section
-    # 	[xmin, fmin, neval] = GOLDENSECTIONSEARCH(f,interval,tol)
-    #   INPUT ARGUMENTS
-    # 	f is a function
-    # 	interval = [a, b] - search interval
-    # 	tol - set for bot range and function value
-    #   OUTPUT ARGUMENTS
-    # 	xmin is a function minimizer
-    # 	fmin = f(xmin)
-    # 	neval - number of function evaluations
-    #   coords - array of statistics,  coord[i][:] =  [x1,x2, a, b]
+def gsearch(interval,tol):
+    global coord
+    coord = []
 
-    a, b = map(float, interval)
-    phi = (1.0 + np.sqrt(5.0)) / 2.0
+    a, b = interval[0], interval[1]
+    Phi = (1 + np.sqrt(5)) / 2
+    k = 1
     L = b - a
-    x1 = b - L / phi
-    x2 = a + L / phi
-    y1, y2 = f(x1), f(x2)
+
+    lam = b - L / Phi
+    mu = a + L / Phi
+
+    flam = f(lam)
+    fmu = f(mu)
     neval = 2
-    coord = [[x1, x2, a, b]]
-    while np.abs(b - a) > tol:
-        if y1 <= y2:
-            b, x2, y2 = x2, x1, y1
-            x1 = b - (b - a) / phi
-            y1 = f(x1)
+    xmin = (a + b) / 2
+
+    while np.abs(L) > tol:
+        coord.append([lam, mu, a, b])
+
+        if flam > fmu:
+            a = lam
+            xmin = mu
+            lam = mu
+            flam = fmu
+            L = b - a
+            mu = a + L / Phi
+            fmu = f(mu)
             neval += 1
         else:
-            a, x1, y1 = x1, x2, y2
-            x2 = a + (b - a) / phi
-            y2 = f(x2)
+            b = mu
+            xmin = lam
+            mu = lam
+            fmu = flam
+            L = b - a
+            lam = b - L / Phi
+            flam = f(lam)
             neval += 1
-        coord.append([x1, x2, a, b])
-    xmin = (a + b) / 2.0
-    fmin = f(xmin)
-    neval += 1
 
-    answer_ = [xmin, fmin, neval, coord]
+        k += 1
+
+    fmin = f(xmin)
+    answer_ = [xmin, fmin, neval,coord]
     return answer_

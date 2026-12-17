@@ -3,26 +3,13 @@ import sys
 from numpy.linalg import norm
 
 
-# F_HIMMELBLAU is a Himmelblau function
-# 	v = F_HIMMELBLAU(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a function value
 def f(X):
     x = X[0]
     y = X[1]
-    # Версия питона в codeboard не поддерживает метод библиотеки numpy float_power
     v = (x ** 2 + y - 11) ** 2 + (x + y ** 2 - 7) ** 2
     return v
 
 
-# DF_HIMMELBLAU is a Himmelblau function derivative
-# 	v = DF_HIMMELBLAU(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a derivative function value
 def df(X):
     x = X[0]
     y = X[1]
@@ -33,33 +20,27 @@ def df(X):
 
 
 def grsearch(x0, tol):
-    # GRSEARCH searches for minimum using gradient descent method
-    # 	answer_ = grsearch(x0,tol)
-    #   INPUT ARGUMENTS
-    #	x0 - starting point
-    # 	tol - set for bot range and function value
-    #   OUTPUT ARGUMENTS
-    #   answer_ = [xmin, fmin, neval, coords]
-    # 	xmin is a function minimizer
-    # 	fmin = f(xmin)
-    # 	neval - number of function evaluations
-    #   coords - array of x values found during optimization
-
-    x = np.asarray(x0, dtype=float).copy()
-    coords = [x.copy()]
+    df0 = df(x0)
+    coords = []
+    coords.append(x0)
+    deltaX = 1000
     al = 0.01
+    k = 1
     kmax = 1000
-    k = 0
-    deltaX = np.full_like(x, np.inf, dtype=float)
-    neval = 0
-    while norm(deltaX) >= tol and k < kmax:
-        g = np.asarray(df(x), dtype=float)
-        neval += 1
-        deltaX = -al * g
-        x = x + deltaX
-        coords.append(x.copy())
+
+    x1 = x0
+
+    while (norm(deltaX) >= tol) and (k < kmax):
+        g = -df0
+        x1 = x0 + al * g
+        deltaX = x1 - x0
+        x0 = x1
+        coords.append(x0)
+        df0 = df(x0)
         k += 1
-    xmin = x
+
+    xmin = x1
     fmin = f(xmin)
+    neval = k
     answer_ = [xmin, fmin, neval, coords]
-    return answer_
+    return xmin, fmin, neval, coords

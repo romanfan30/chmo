@@ -1,4 +1,4 @@
-from nsgsearch import *
+from nagsearch import *
 import numpy as np
 from nagDraw import *
 
@@ -9,7 +9,7 @@ def main():
     tol = 1e-3
     [xmin, f, neval, coords] = nagsearch(fH, dfH, x0, tol)  # функция Химмельблау
     print(xmin, f, neval)
-    draw(coords,  len(coords), fH)
+    draw(coords,  neval, fH)
 
 
 if __name__ == '__main__':

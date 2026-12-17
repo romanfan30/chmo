@@ -15,7 +15,7 @@ from numpy.linalg import norm
 def fH(X):
     x = X[0]
     y = X[1]
-    v = (x ** 2 + y - 11) ** 2 + (x + y ** 2 - 7) ** 2
+    v = (x ** 2.0 + y - 11.0) ** 2.0 + (x + y ** 2.0 - 7.0) ** 2.0
     return v
 
 
@@ -30,8 +30,8 @@ def dfH(X):
     x = X[0]
     y = X[1]
     v = np.copy(X)
-    v[0] = 2 * (x ** 2 + y - 11) * (2 * x) + 2 * (x + y ** 2 - 7)
-    v[1] = 2 * (x ** 2 + y - 11) + 2 * (x + y ** 2 - 7) * (2 * y)
+    v[0] = 2.0 * (x ** 2.0 + y - 11.0) * (2.0 * x) + 2.0 * (x + y ** 2.0 - 7.0)
+    v[1] = 2.0 * (x ** 2.0 + y - 11.0) + 2.0 * (x + y ** 2.0 - 7.0) * (2.0 * y)
 
     return v
 
@@ -84,25 +84,41 @@ def zoom(phi, dphi, alo, ahi, c1, c2):
 
 
 def cinterp(phi, dphi, a0, a1):
-    if np.isnan(dphi(a0) + dphi(a1) - 3 * (phi(a0) - phi(a1))) or (a0 - a1) == 0:
-        a = a0
-        return a
+    # if np.isnan(dphi(a0) + dphi(a1) - 3 * (phi(a0) - phi(a1))) or (a0 - a1) == 0:
+    #    a = a0
+    #    return a
 
-    d1 = dphi(a0) + dphi(a1) - 3 * (phi(a0) - phi(a1)) / (a0 - a1)
-    if np.isnan(np.sign(a1 - a0) * np.sqrt(d1 ** 2 - dphi(a0) * dphi(a1))):
-        a = a0
-        return a
-    d2 = np.sign(a1 - a0) * np.sqrt(d1 ** 2 - dphi(a0) * dphi(a1))
+    denom = a0 - a1
+    # assert denom != 0
+    if denom == 0:
+        return a0
+    d1 = dphi(a0) + dphi(a1) - 3 * (phi(a0) - phi(a1)) / denom
+
+    underroot = d1 ** 2 - dphi(a0) * dphi(a1)
+    assert underroot >= 0
+    # if np.isnan(np.sign(a1 - a0) * np.sqrt(underroot)):
+    # a = a0
+    # return a
+    d2 = np.sign(a1 - a0) * np.sqrt(underroot)
     a = a1 - (a1 - a0) * (dphi(a1) + d2 - d1) / (dphi(a1) - dphi(a0) + 2 * d2)
 
     return a
 
 
+def lol(df, x, x0, p0):
+    t = df([x0[0] + x * p0[0], x0[1] + x * p0[1]])
+    return p0[0] * t[0] + p0[1] * t[1]
+
+
+# Возвращает длину шага для точки x0 и направления поиска p0
 def wolfesearch(f, df, x0, p0, amax, c1, c2):
+    # x0 = np.array([[x0[0]], [x0[1]]])
+    # p0 = np.array([[p0[0]], [p0[1]]])
+
     a = amax
     aprev = 0
-    phi = lambda x: f(x0 + x * p0)
-    dphi = lambda x: np.dot(p0.transpose(), df(x0 + x * p0))
+    phi = lambda x: f([x0[0] + x * p0[0], x0[1] + x * p0[1]])
+    dphi = lambda x: lol(df, x, x0, p0)
 
     phi0 = phi(0)
     dphi0 = dphi(0)
@@ -116,7 +132,7 @@ def wolfesearch(f, df, x0, p0, amax, c1, c2):
         if abs(dphi(a)) <= -c2 * dphi0:
             return a  # a is found already
 
-        if dphi(a) >= 0:
+        if dphi(a) >= 0.0:
             a = zoom(phi, dphi, a, aprev, c1, c2)
             return a
 
@@ -141,69 +157,54 @@ def dfpsearch(f, df, x0, tol):
     # 	neval - number of function evaluations
     #   coords - array of statistics
 
-    x = np.asarray(x0, dtype=float).copy()
-    n = x.size
-    Hinv = np.eye(n)
-    coordinates = [x.copy()]
-    g = np.asarray(df(x), dtype=float)
+    # поиск методом Дэвидона-Флетчера-Пауэлла с локальным поиском на основе условий Вульфа.
+
+    x0 = x0.astype(np.float64)
+    x1 = x0[0, 0]
+    x2 = x0[1, 0]
+
+    # значения констант Вульфа:
+    c1 = tol
+    c2 = 0.1
+    amax = 3.0
+
+    # В качестве начального значения квазиньютоновской матрицы возьмите единичную матрицу.
+    h = np.array([[1, 0], [0, 1]])
+
+    g = df([x1, x2])
     neval = 1
+
+    coords = []
     k = 0
     kmax = 1000
-    c1, c2, amax = tol, 0.1, 3.0
 
-    def cubic(a, b, fa, fb, ga, gb):
-        width = b - a
-        if abs(width) < 1e-15: return 0.5 * (a + b)
-        d1 = ga + gb - 3.0 * (fa - fb) / width
-        rad = d1 * d1 - ga * gb
-        if not np.isfinite(rad) or rad < 0: return 0.5 * (a + b)
-        d2 = np.sign(width) * np.sqrt(rad)
-        den = gb - ga + 2.0 * d2
-        if abs(den) < 1e-15: return 0.5 * (a + b)
-        trial = b - width * (gb + d2 - d1) / den
-        lo, hi = sorted((a, b))
-        return float(np.clip(trial, lo + 0.1 * abs(width), hi - 0.1 * abs(width)))
+    # PLACE YOUR CODE HERE
+    x = np.array([x1, x2])
+    coords.append([x1, x2])
+    d0 = -np.dot(h, g)
 
-    def line_search(xk, gk, pk):
-        phi0 = float(np.asarray(f(xk)).reshape(-1)[0])
-        der0 = float(np.dot(gk.reshape(-1), pk.reshape(-1)))
-        if der0 >= 0:
-            pk = -gk
-            der0 = -float(np.dot(gk.reshape(-1), gk.reshape(-1)))
-        def phi(a): return float(np.asarray(f(xk + a * pk)).reshape(-1)[0])
-        def der(a): return float(np.dot(np.asarray(df(xk + a * pk)).reshape(-1), pk.reshape(-1)))
-        lo, hi, a, old_a, old_phi = 0.0, amax, 1.0, 0.0, phi0
-        for _ in range(60):
-            fa, ga = phi(a), der(a)
-            if fa > phi0 + c1 * a * der0 or (a > 0 and fa >= old_phi): hi = a
-            elif abs(ga) <= -c2 * der0: return a, pk
-            elif ga >= 0: hi = a
-            else: lo, old_a, old_phi = a, a, fa
-            if hi - lo < 1e-12: return max(lo, 1e-12), pk
-            a = cubic(lo, hi, phi(lo), phi(hi), der(lo), der(hi))
-        return max(lo, 1e-12), pk
-
-    while norm(g) >= tol and k < kmax:
-        p = -np.dot(Hinv, g)
-        if not np.all(np.isfinite(p)) or float(np.dot(g.reshape(-1), p.reshape(-1))) >= 0:
-            Hinv = np.eye(n)
-            p = -g
-        alpha, p = line_search(x, g, p)
-        x_new = x + alpha * p
-        g_new = np.asarray(df(x_new), dtype=float)
-        s = (x_new - x).reshape(-1, 1)
-        y = (g_new - g).reshape(-1, 1)
-        sy = float(np.dot(s.T, y)[0, 0])
-        Hy = np.dot(Hinv, y)
-        yHy = float(np.dot(y.T, Hy)[0, 0])
-        if sy > 1e-14 and yHy > 1e-14:
-            Hinv = Hinv + np.dot(s, s.transpose()) / sy - np.dot(Hy, Hy.transpose()) / yHy
-            Hinv = 0.5 * (Hinv + Hinv.transpose())
-        x, g = x_new, g_new
-        coordinates.append(x.copy())
+    while (norm(d0) >= tol) and (k < kmax):
+        a = wolfesearch(f, df, x, d0, amax, c1, c2)
+        d = a * d0
+        x_new = x + d
+        g_new = df([x_new[0], x_new[1]])
         neval += 1
+        y = g_new - g
+
+        dy = np.dot(d, y)
+        hy = np.dot(h, y)
+        yhy = np.dot(y, hy)
+        if dy > 0 and yhy > 0:
+            h = h + np.outer(d, d) / dy - np.outer(hy, hy) / yhy
+
+        x = x_new
+        g = g_new
+        x1, x2 = x[0], x[1]
+        coords.append([x1, x2])
+        d0 = -np.dot(h, g)
         k += 1
-    xmin = x
-    fmin = f(xmin)
-    answer_ = [xmin, fmin, neval, coordinates]
+
+    answer_ = [[x1, x2], f([x1, x2]), neval, coords]
     return answer_
+
+

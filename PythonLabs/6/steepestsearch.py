@@ -3,36 +3,6 @@ import sys
 from numpy.linalg import norm
 
 
-def goldensectionsearch(f, interval, tol):
-    a, b = map(float, interval)
-    phi = (1.0 + np.sqrt(5.0)) / 2.0
-    x1 = b - (b - a) / phi
-    x2 = a + (b - a) / phi
-    y1, y2 = f(x1), f(x2)
-    neval = 2
-    while abs(b - a) > tol:
-        if y1 <= y2:
-            b, x2, y2 = x2, x1, y1
-            x1 = b - (b - a) / phi
-            y1 = f(x1)
-        else:
-            a, x1, y1 = x1, x2, y2
-            x2 = a + (b - a) / phi
-            y2 = f(x2)
-        neval += 1
-    xmin = (a + b) / 2.0
-    fmin = f(xmin)
-    neval += 1
-    answer_ = [xmin, fmin, neval]
-    return answer_
-
-
-# F_HIMMELBLAU is a Himmelblau function
-# 	v = F_HIMMELBLAU(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a function value
 def fH(X):
     x = X[0]
     y = X[1]
@@ -40,29 +10,14 @@ def fH(X):
     return v
 
 
-# DF_HIMMELBLAU is a Himmelblau function derivative
-# 	v = DF_HIMMELBLAU(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a derivative function value
-
 def dfH(X):
     x = X[0]
     y = X[1]
     v = np.copy(X)
     v[0] = 2 * (x ** 2 + y - 11) * (2 * x) + 2 * (x + y ** 2 - 7)
     v[1] = 2 * (x ** 2 + y - 11) + 2 * (x + y ** 2 - 7) * (2 * y)
-
     return v
 
-
-# F_ROSENBROCK is a Rosenbrock function
-# 	v = F_ROSENBROCK(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a function value
 
 def fR(X):
     x = X[0]
@@ -70,13 +25,6 @@ def fR(X):
     v = (1 - x) ** 2 + 100 * (y - x ** 2) ** 2
     return v
 
-
-# DF_ROSENBROCK is a Rosenbrock function derivative
-# 	v = DF_ROSENBROCK(X)
-#	INPUT ARGUMENTS:
-#	X - is 2x1 vector of input variables
-#	OUTPUT ARGUMENTS:
-#	v is a derivative function value
 
 def dfR(X):
     x = X[0]
@@ -88,41 +36,64 @@ def dfR(X):
 
 
 def sdsearch(f, df, x0, tol):
-    # SDSEARCH searches for minimum using steepest descent method
-    # 	answer_ = sdsearch(f, df, x0, tol)
-    #   INPUT ARGUMENTS
-    #   f  - objective function
-    #   df - gradient
-    # 	x0 - start point
-    # 	tol - set for bot range and function value
-    #   OUTPUT ARGUMENTS
-    #   answer_ = [xmin, fmin, neval, coords]
-    # 	xmin is a function minimizer
-    # 	fmin = f(xmin)
-    # 	neval - number of function evaluations
-    #   coords - array of statistics
 
-    x = np.asarray(x0, dtype=float).copy()
-    coords = [x.copy()]
-    deltaX = np.full_like(x, np.inf, dtype=float)
-    neval = 0
-    k = 0
+    k = 1
     kmax = 1000
-    while norm(deltaX) >= tol and k < kmax:
-        g = np.asarray(df(x), dtype=float)
-        neval += 1
-        direction = -g
-        if norm(direction) == 0:
-            deltaX = np.zeros_like(x)
-            break
-        f1dim = lambda alpha: f(x + alpha * direction)
-        alpha, _, nline = goldensectionsearch(f1dim, [0.0, 1.0], max(tol, 1e-12))
-        neval += nline
-        deltaX = alpha * direction
-        x = x + deltaX
-        coords.append(x.copy())
+    coords = [x0]
+
+    Phi = (1 + np.sqrt(5)) / 2
+    alpha_tol = 1e-8
+    deltaX = 1000
+    x1 = x0
+
+    while (norm(deltaX) >= tol) and (k < kmax):
+        g = df(x0)
+
+        lo = 0.0
+        prev = 0.0
+        fprev = f(x0)
+        cur = 1e-4
+        fcur = f(x0 - cur * g)
+        while fcur < fprev and cur < 1e6:
+            lo = prev
+            prev = cur
+            fprev = fcur
+            cur = cur * 2
+            fcur = f(x0 - cur * g)
+
+        a = lo
+        b = cur
+        L = b - a
+        lam = b - L / Phi
+        mu = a + L / Phi
+        flam = f(x0 - lam * g)
+        fmu = f(x0 - mu * g)
+        while np.abs(L) > alpha_tol:
+            if flam > fmu:
+                a = lam
+                lam = mu
+                flam = fmu
+                L = b - a
+                mu = a + L / Phi
+                fmu = f(x0 - mu * g)
+            else:
+                b = mu
+                mu = lam
+                fmu = flam
+                L = b - a
+                lam = b - L / Phi
+                flam = f(x0 - lam * g)
+
+        alpha = (a + b) / 2
+
+        x1 = x0 - alpha * g
+        deltaX = x1 - x0
+        x0 = x1
+        coords.append(x0)
         k += 1
-    xmin = x
+
+    xmin = x1
     fmin = f(xmin)
+    neval = k
     answer_ = [xmin, fmin, neval, coords]
     return answer_

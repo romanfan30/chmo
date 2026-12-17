@@ -58,7 +58,6 @@ def trustregDraw(ax, coords, nsteps, radius):
 
 
 def draw(coords, nsteps, flag, radius, f):
-    coords = [np.asarray(point, dtype=float).reshape(-1) for point in coords]
     fig, ax = plt.subplots()
     fig.suptitle('Trust region method each step visualisation & Countour plot')
     plt.xlim(-4, 4)

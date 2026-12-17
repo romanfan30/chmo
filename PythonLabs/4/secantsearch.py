@@ -1,46 +1,47 @@
 import numpy as np
 
-def f(x): return x**2 -  10*np.cos(0.3*np.pi*x) - 20
-def df(x): return 2*x + 3*np.pi*np.sin(0.3*np.pi*x)
 
-def ssearch(interval,tol):
-# SSEARCH searches for minimum using secant method
-# 	answer_ = ssearch(interval,tol)
-#   INPUT ARGUMENTS
-# 	interval = [a, b] - search interval
-# 	tol - set for bot range and function value
-#   OUTPUT ARGUMENTS
-#   answer_ = [xmin, fmin, neval, coords]
-# 	xmin is a function minimizer
-# 	fmin = f(xmin)
-# 	neval - number of function evaluations
-#   coords - array of x values found during optimization
+def f(x): return x ** 2 - 10 * np.cos(0.3 * np.pi * x) - 20
 
-    a, b = map(float, interval)
-    ga, gb = df(a), df(b)
-    neval = 2
+
+def df(x): return 2 * x + 3 * np.pi * np.sin(0.3 * np.pi * x)
+
+
+def ssearch(interval, tol):
+    a = interval[0]
+    b = interval[1]
+    neval = 1
+
+    ctr = 1
     coords = []
-    x = (a + b) / 2.0
-    g = df(x)
+    ctrarray = []
+
+    dfa = df(a)
+    dfb = df(b)
+    neval = 2
+
+    x = b - dfb * (b - a) / (dfb - dfa)
+    dfx = df(x)
     neval += 1
-    k = 0
-    while abs(g) > tol and abs(b - a) > tol and k < 1000:
-        denom = gb - ga
-        if abs(denom) <= np.finfo(float).eps * max(1.0, abs(ga), abs(gb)):
-            x = (a + b) / 2.0
+    coords.append([x, a, b])
+    ctrarray.append(ctr)
+
+    while (np.abs(dfx) > tol) and (np.abs(b - a) > tol):
+        if dfx > 0:
+            b = x
+            dfb = dfx
         else:
-            x = b - gb * (b - a) / denom
-            if not (min(a, b) < x < max(a, b)):
-                x = (a + b) / 2.0
-        coords.append([x, a, b])
-        g = df(x)
+            a = x
+            dfa = dfx
+
+        ctr += 1
+        x = b - dfb * (b - a) / (dfb - dfa)
+        dfx = df(x)
         neval += 1
-        if g < 0:
-            a, ga = x, g
-        else:
-            b, gb = x, g
-        k += 1
+        coords.append([x, a, b])
+        ctrarray.append(ctr)
+
     xmin = x
-    fmin = f(xmin)
-    answer_ = [xmin, fmin, neval, coords]
+    fmin = f(x)
+    answer_ = [xmin, fmin, neval, coords, ctrarray]
     return answer_

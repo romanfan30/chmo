@@ -5,7 +5,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from main import *
 import random
-from nsgsearch import *
+from nagsearch import *
 
 
 def contourPlot(ax, f):
@@ -30,6 +30,8 @@ def contourPlot(ax, f):
     ax.set_ylabel('y')
 
 
+#   - если не задавать цвет, то на итоговом графике видны шаги и маркер выглядит тогда лишним
+# из минуса - нет возможности приближать график
 def nagDraw(ax, coords, nsteps):
     fSize = 11
     x0 = coords[0]
@@ -44,7 +46,6 @@ def nagDraw(ax, coords, nsteps):
 
 
 def draw(coords, nsteps, f):
-    coords = [np.asarray(point, dtype=float).reshape(-1) for point in coords]
     fig, ax = plt.subplots()
     fig.suptitle('NAG method each step visualisation & Countour plot')
     plt.xlim(-4, 4)

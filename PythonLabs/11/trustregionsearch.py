@@ -4,6 +4,7 @@ from numpy.linalg import norm
 from numpy.linalg import inv
 
 
+
 # F_HIMMELBLAU is a Himmelblau function
 # 	v = F_HIMMELBLAU(X)
 #	INPUT ARGUMENTS:
@@ -27,6 +28,7 @@ def fH(X):
 def dfH(X):
     x = X[0]
     y = X[1]
+    # нельзя делать прямое присвание нашему X, необходимо сделать копию
     v = np.copy(X)
     v[0] = 2 * (x ** 2 + y - 11) * (2 * x) + 2 * (x + y ** 2 - 7)
     v[1] = 2 * (x ** 2 + y - 11) + 2 * (x + y ** 2 - 7) * (2 * y)
@@ -58,64 +60,16 @@ def fR(X):
 def dfR(X):
     x = X[0]
     y = X[1]
+    # нельзя делать прямое присвание нашему X, необходимо сделать копию
     v = np.copy(X)
     v[0] = -2 * (1 - x) + 200 * (y - x ** 2) * (- 2 * x)
     v[1] = 200 * (y - x ** 2)
     return v
 
-
-def goldensectionsearch(f, interval, tol):
-    a = interval[0]
-    b = interval[1]
-    Phi = (1 + np.sqrt(5)) / 2
-    L = b - a
-    x1 = b - L / Phi
-    x2 = a + L / Phi
-    y1 = f(x1)
-    y2 = f(x2)
-    neval = 2
-    xmin = x1
-    fmin = y1
-
-    # main loop
-    while np.abs(L) > tol:
-        if y1 > y2:
-            a = x1
-            xmin = x2
-            fmin = y2
-            x1 = x2
-            y1 = y2
-            L = b - a
-            x2 = a + L / Phi
-            y2 = f(x2)
-            neval += 1
-        else:
-            b = x2
-            xmin = x1
-            fmin = y1
-            x2 = x1
-            y2 = y1
-            L = b - a
-            x1 = b - L / Phi
-            y1 = f(x1)
-            neval += 1
-
-    answer_ = [xmin, fmin, neval]
-    return answer_
-
-
-def pparam(pU, pB, tau):
-    if (tau <= 1):
-        p = np.dot(tau, pU)
-    else:
-        p = pU + (tau - 1) * (pB - pU)
-    return p
-
-
 def doglegsearch(mod, g0, B0, Delta, tol):
     # dogleg local search
     xcv = np.dot(-g0.transpose(), g0) / np.dot(np.dot(g0.transpose(), B0), g0)
-    pU = xcv * g0
+    pU = xcv *g0
     xcvb = inv(- B0)
     pB = np.dot(inv(- B0), g0)
 
@@ -130,75 +84,81 @@ def doglegsearch(mod, g0, B0, Delta, tol):
         pmin = np.dot(pmin_dop, pmin)
     return pmin
 
-
 def trustreg(f, df, x0, tol):
-    # TRUSTREG searches for minimum using trust region method
-    # 	answer_ = trustreg(f, df, x0, tol)
-    #   INPUT ARGUMENTS
-    #   f  - objective function
-    #   df - gradient
-    # 	x0 - start point
-    # 	tol - set for bot range and function value
-    #   OUTPUT ARGUMENTS
-    #   answer_ = [xmin, fmin, neval, coords, radii]
-    # 	xmin is a function minimizer
-    # 	fmin = f(xmin)
-    # 	neval - number of function evaluations
-    #   coords - array of statistics
-    #   radii - array of trust regions radii
-
-    x = np.asarray(x0, dtype=float).copy()
-    n = x.size
-    B = np.eye(n)
-    coordinates = [x.copy()]
-    radii = [1.0]
-    r = 1.0
+    Delta = 1  # initial radius
+    Deltamax = 1  # max radius
+    k = 1  # set iteration counter
+    Kmax = 1000  # max number of iterations
+    dx = 1000  # error in x
     eta = 0.1
-    rmax = 100.0
-    g = np.asarray(df(x), dtype=float)
-    neval = 1
-    fval = lambda z: float(np.asarray(f(z)).reshape(-1)[0])
-    dx = np.full_like(x, np.inf, dtype=float)
-    k = 0
-    kmax = 1000
-    while norm(dx) >= tol and k < kmax:
-        try:
-            p = doglegsearch(lambda v: float(np.dot(g.reshape(-1), v.reshape(-1)) + 0.5 * np.dot(v.reshape(-1), np.dot(B, v).reshape(-1))), g, B, r, max(tol, 1e-10))
-        except (np.linalg.LinAlgError, FloatingPointError, ZeroDivisionError):
-            p = -g
-            if norm(p) > r: p = p * (r / norm(p))
-        p = np.asarray(p, dtype=float).reshape(x.shape)
-        model_change = float(np.dot(g.reshape(-1), p.reshape(-1)) + 0.5 * np.dot(p.reshape(-1), np.dot(B, p).reshape(-1)))
-        actual_change = fval(x + p) - fval(x)
-        rho = (fval(x) - fval(x + p)) / (-model_change) if model_change < 0 else -np.inf
-        if rho > eta:
-            x_new = x + p
-            dx = x_new - x
-            g_new = np.asarray(df(x_new), dtype=float)
-            s = dx.reshape(-1, 1)
-            y = (g_new - g).reshape(-1, 1)
-            Bs = np.dot(B, s)
-            sBs = float(np.dot(s.T, Bs)[0, 0])
-            sy = float(np.dot(s.T, y)[0, 0])
-            if sBs > 1e-14 and sy > 1e-14:
-                B = B - np.dot(Bs, Bs.transpose()) / sBs + np.dot(y, y.transpose()) / sy
-                B = 0.5 * (B + B.transpose())
-            x, g = x_new, g_new
-            neval += 1
-        else:
-            # Шаг отклонен: x остается на месте, но p сохраняем как dx,
-            # чтобы продолжить итерации после уменьшения доверительной области.
-            dx = p.copy()
-        if rho < 0.25:
-            r = max(0.25 * r, tol)
-        elif rho > 0.75 and abs(norm(p) - r) <= 1e-6 * max(1.0, r):
-            r = min(2.0 * r, rmax)
-        coordinates.append(x.copy())
-        radii.append(r)
-        k += 1
-        if r <= tol and norm(g) >= tol:
+    B0 = np.eye(2)
+
+    x_shape = np.shape(x0)
+    x1 = np.array(x0, dtype=float).reshape(-1, 1)
+    coordinates = [np.copy(x1).ravel()]
+    radii = [Delta]
+
+    neval = 0
+    fx = float(np.squeeze(f(x1)))
+    neval += 1
+    g0 = np.array(df(x1), dtype=float).reshape(-1, 1)
+    neval += 1
+
+    while (norm(dx) >= tol) and (k < Kmax):
+        if norm(g0) < 1e-14:
             break
-    xmin = x
+
+        fk = fx
+        gk = np.copy(g0)
+        Bk = np.copy(B0)
+        mod = lambda p, fk=fk, gk=gk, Bk=Bk: float(
+            fk + (np.reshape(p, (-1, 1)).T @ gk
+                  + 0.5 * np.reshape(p, (-1, 1)).T @ Bk @ np.reshape(p, (-1, 1)))[0, 0])
+
+        p = doglegsearch(mod, g0, B0, Delta, tol)
+        p = np.array(p, dtype=float).reshape(-1, 1)
+        if not np.all(np.isfinite(p)):
+            break
+
+        xnew = x1 + p
+        fnew = float(np.squeeze(f(xnew)))
+        neval += 1
+
+        pred = mod(np.zeros((2, 1))) - mod(p)
+        ared = fx - fnew
+        if pred != 0:
+            rho = ared / pred
+        else:
+            rho = 0
+
+        if rho < 0.25:
+            Delta = 0.25 * Delta
+        elif rho > 0.75 and abs(norm(p) - Delta) < 1e-8:
+            Delta = min(2 * Delta, Deltamax)
+
+        if rho > eta:
+            gnew = np.array(df(xnew), dtype=float).reshape(-1, 1)
+            neval += 1
+
+            s = p
+            y = gnew - g0
+            sy = (s.T @ y)[0, 0]
+            if sy > 1e-10:
+                Bs = B0 @ s
+                B0 = B0 - (Bs @ Bs.T) / (s.T @ Bs)[0, 0] + (y @ y.T) / sy
+
+            x1 = xnew
+            fx = fnew
+            g0 = gnew
+
+        dx = p
+        k += 1
+        coordinates.append(np.copy(x1).ravel())
+        radii.append(Delta)
+
+    xmin = x1.reshape(x_shape)
     fmin = f(xmin)
+    neval += 1
+    coordinates = np.array(coordinates)
     answer_ = [xmin, fmin, neval, coordinates, radii]
     return answer_
