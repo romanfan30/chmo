@@ -66,6 +66,77 @@ def dfR(X):
     v[1] = 200 * (y - x ** 2)
     return v
 
+# GOLDENSECTIONSEARCH is the golden section 1-D local search
+#   answer_ = GOLDENSECTIONSEARCH(f1dim, interval, tol)
+#	INPUT ARGUMENTS:
+#	f1dim - is the 1-D function to be minimized (set by a lambda expression)
+#	interval - is the interval of search [a, b]
+#	tol - is the needed accuracy
+#	OUTPUT ARGUMENTS:
+#	answer_ = [xmin, fmin, neval, coords]
+#	xmin - is the minimum point
+#	fmin - is the function value at the minimum point
+#	neval - is the number of function evaluations
+#	coords - is the array of the algorithm points
+def goldensectionsearch(f1dim, interval, tol):
+    a = float(interval[0])
+    b = float(interval[1])
+    Phi = (1 + np.sqrt(5)) / 2  # golden ratio
+    kmax = 1000  # max number of iterations (protects from an infinite loop)
+    k = 1
+
+    L = b - a
+    lam = b - L / Phi
+    mu = a + L / Phi
+    flam = f1dim(lam)
+    fmu = f1dim(mu)
+    neval = 2
+    xmin = (a + b) / 2
+    coord = []
+
+    while (np.abs(L) > tol) and (k < kmax) and (L > 0):
+        coord.append([lam, mu, a, b])
+
+        if flam > fmu:
+            a = lam
+            xmin = mu
+            lam = mu
+            flam = fmu
+            L = b - a
+            mu = a + L / Phi
+            fmu = f1dim(mu)
+            neval += 1
+        else:
+            b = mu
+            xmin = lam
+            mu = lam
+            fmu = flam
+            L = b - a
+            lam = b - L / Phi
+            flam = f1dim(lam)
+            neval += 1
+
+        k += 1
+
+    fmin = f1dim(xmin)
+    answer_ = [xmin, fmin, neval, coord]
+    return answer_
+
+
+# PPARAM is the dogleg path parameterization
+#   p = PPARAM(pU, pB, tau)
+#	INPUT ARGUMENTS:
+#	pU - is the Cauchy (steepest descent) point
+#	pB - is the quasi-Newton (full) step
+#	tau - is the parameter of the path, tau in [0, 2]
+#	OUTPUT ARGUMENTS:
+#	p - is the point of the dogleg path
+def pparam(pU, pB, tau):
+    if tau <= 1:
+        return tau * pU
+    return pU + (tau - 1) * (pB - pU)
+
+
 def doglegsearch(mod, g0, B0, Delta, tol):
     # dogleg local search
     xcv = np.dot(-g0.transpose(), g0) / np.dot(np.dot(g0.transpose(), B0), g0)
